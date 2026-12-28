@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ food.name }} | DigiDine</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{% static 'css/style1.css' %}">
+    <link rel="stylesheet" href="{% static 'css/components.css' %}">
+    <link rel="stylesheet" href="{% static 'css/responsive.css' %}">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar">
+    <div class="container">
+        <a href="{% url 'index' %}" class="logo">
+            <img src="{% static 'img/logo2.png' %}" alt="DigiDine Logo">
+            <span>DigiDine</span>
+        </a>
+
+        <div class="nav-links">
+            <ul>
+                <li><a href="{% url 'index' %}">Home</a></li>
+                <li><a href="{% url 'menu' %}">Menu</a></li>
+                {% if user.is_authenticated %}
+                    <li><a href="{% url 'order_tracking' %}">My Orders</a></li>
+                    <li><a href="{% url 'logout' %}" class="btn-login">Logout</a></li>
+                {% else %}
+                    <li><a href="{% url 'login' %}" class="btn-login">Login</a></li>
+                {% endif %}
+                <li>
+                    <a href="{% url 'cart_view' %}" class="cart-icon">
+                        <i class="fas fa-shopping-cart"></i>
+                        <span class="cart-count">{{ cart_count }}</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+        <div class="mobile-menu-btn"><i class="fas fa-bars"></i></div>
+    </div>
+</nav>
+
+<!-- Food Detail Section -->
+<section class="product-detail-section section-padding">
+    <div class="container">
+        <div class="product-detail-container">
+            <div class="product-images">
+                <div class="main-image">
+                    <img src="{{ food.image.url }}" alt="{{ food.name }}" class="product-detail-image" id="mainImage">
+                </div>
+            </div>
+
+            <div class="product-info">
+                <h1>{{ food.name }}</h1>
+                
+                {% if food.discounted_price %}
+                    <span class="product-price original-price">₹{{ food.price }}</span>
+                    <span class="product-price discounted-price">₹{{ food.discounted_price }}</span>
+                {% else %}
+                    <span class="product-price">₹{{ food.price }}</span>
+                {% endif %}
+
+                <div class="product-description">
+                    <p class="product-description">{{ food.description|linebreaksbr }}</p>
+                </div>
+
+                <div class="product-specifications">
+                    <ul>
+                        <li><strong>Category:</strong> {{ food.category.name }}</li>
+                        <li><strong>Preparation Time:</strong> {{ food.prep_time|default:"15 mins" }}</li>
+                    </ul>
+                </div>
+
+                <!-- Add to Order Section -->
+                <div class="product-actions">
+                    <label for="quantity">Quantity:</label>
+                    <div class="quantity-selector">
+                        <button type="button" class="qty-btn qty-minus">-</button>
+                        <input type="number" name="quantity" id="qtyInput" value="1" min="1">
+                        <button type="button" class="qty-btn qty-plus">+</button>
+                    </div>
+                    <button type="button" class="btn-primary" id="addToCartBtn" data-food-id="{{ food.id }}">Add to Order</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Related Foods Section -->
+<section class="related-products section-padding">
+    <div class="container">
+        <h2>You May Also Like</h2>
+        <div class="product-grid">
+            {% for related in related_foods %}
+                <div class="product-card">
+                    <a href="{% url 'food_detail' related.id %}">
+                        <img src="{{ related.image.url }}" alt="{{ related.name }}">
+                        <h3>{{ related.name }}</h3>
+                        <p class="price">₹{{ related.price }}</p>
+                    </a>
+                </div>
+            {% empty %}
+                <p>No related dishes found.</p>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<!-- Footer -->
+<footer class="footer">
+    <div class="container">
+        <div class="footer-content">
+            <div class="footer-section">
+                <h3>DigiDine</h3>
+                <p>Smart food booking and canteen management for fast, easy dining anywhere on campus.</p>
+                <div class="social-links">
+                    <a href="#"><i class="fab fa-facebook-f"></i></a>
+                    <a href="#"><i class="fab fa-instagram"></i></a>
+                    <a href="#"><i class="fab fa-twitter"></i></a>
+                    <a href="#"><i class="fab fa-linkedin-in"></i></a>
+                </div>
+            </div>
+            <div class="footer-section">
+                <h3>Quick Links</h3>
+                <ul>
+                    <li><a href="{% url 'index' %}">Home</a></li>
+                    <li><a href="{% url 'menu' %}">Menu</a></li>
+                </ul>
+            </div>
+            <div class="footer-section" id="contact">
+                <h3>Contact Us</h3>
+                <p><i class="fas fa-map-marker-alt"></i> 123 Campus Road, Food Court</p>
+                <p><i class="fas fa-phone"></i> (123) 456-7890</p>
+                <p><i class="fas fa-envelope"></i> support@digidine.com</p>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>&copy; 2025 DigiDine. All Rights Reserved.</p>
+        </div>
+    </div>
+</footer>
+
+<!-- JS -->
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const addToCartBtn = document.getElementById('addToCartBtn');
+        addToCartBtn.addEventListener('click', () => {
+            const isAuthenticated = {{ user.is_authenticated|yesno:"true,false" }};
+            const foodId = addToCartBtn.getAttribute('data-food-id');
+            const quantity = parseInt(document.getElementById('qtyInput').value);
+
+            if (!isAuthenticated) {
+                window.location.href = "{% url 'login' %}?next={{ request.path }}";
+                return;
+            }
+
+            fetch("{% url 'add_to_cart' %}", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": "{{ csrf_token }}"
+                },
+                body: JSON.stringify({
+                    food_id: foodId,
+                    quantity: quantity
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    addToCartBtn.textContent = "Added to your order!";
+                    const cartCount = document.querySelector('.cart-count');
+                    if (cartCount) {
+                        cartCount.textContent = data.cart_count;
+                    }
+                } else {
+                    alert("Something went wrong.");
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+            });
+        });
+
+        // Quantity Buttons
+        document.querySelector('.qty-plus').addEventListener('click', () => {
+            changeQty(1);
+        });
+        document.querySelector('.qty-minus').addEventListener('click', () => {
+            changeQty(-1);
+        });
+    });
+
+    function changeQty(val) {
+        let input = document.getElementById("qtyInput");
+        let current = parseInt(input.value);
+        if (!isNaN(current)) {
+            let newVal = current + val;
+            if (newVal >= 1) {
+                input.value = newVal;
+            }
+        }
+    }
+</script>
+
+<script src="{% static 'js/product-detail.js' %}"></script>
+</body>
+</html>

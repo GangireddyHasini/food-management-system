@@ -1,0 +1,155 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ food.name }} | DigiDine{% endblock %}
+{% block content %}
+
+<div class="container" style="margin-top: 50px; max-width: 1000px;">
+    <!-- Food Detail Section -->
+    <div style="display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start;">
+        
+        <!-- Food Image -->
+        <div style="flex: 1; min-width: 300px;">
+            <img src="{{ food.image.url }}" alt="{{ food.name }}" 
+                 style="width: 100%; height: auto; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.1);">
+        </div>
+
+        <!-- Food Info -->
+        <div style="flex: 1; min-width: 300px;">
+            <h2 style="color: #2e7d32; font-weight: 700;">{{ food.name }}</h2>
+            <p style="font-size: 16px; color: #555; line-height: 1.6;">{{ food.description }}</p>
+            <h3 style="margin: 15px 0; color: #333;">₹{{ food.price|floatformat:2 }}</h3>
+
+            <!-- Quantity Selector -->
+            <div style="display: flex; align-items: center; gap: 10px; margin: 10px 0;">
+                <button id="decreaseQty" style="padding: 5px 10px; background: #eee; border: none; border-radius: 6px; cursor: pointer;">−</button>
+                <input type="number" id="quantityInput" value="1" min="1" 
+                       style="width: 60px; text-align: center; border: 1px solid #ccc; border-radius: 5px; padding: 5px;">
+                <button id="increaseQty" style="padding: 5px 10px; background: #eee; border: none; border-radius: 6px; cursor: pointer;">+</button>
+            </div>
+
+            <!-- Add to Cart Button -->
+            <button id="addToCartBtn" 
+                    data-food-id="{{ food.id }}" 
+                    style="background-color: #4CAF50; color: white; border: none; padding: 12px 24px; 
+                           border-radius: 8px; font-size: 16px; cursor: pointer; transition: 0.3s;">
+                <i class="fas fa-shopping-cart"></i> Add to Cart
+            </button>
+
+            <p id="addToCartMsg" style="margin-top: 10px; color: #2e7d32; font-weight: 600;"></p>
+        </div>
+    </div>
+
+    <hr style="margin: 40px 0;">
+
+    <!-- Reviews Section -->
+    <div>
+        <h4 style="color: #2e7d32;">Customer Reviews</h4>
+        {% if reviews %}
+            {% for review in reviews %}
+                <div style="margin: 10px 0; padding: 10px; background-color: #f9f9f9; border-radius: 10px;">
+                    <strong>{{ review.name }}</strong> - ⭐ {{ review.rating }}/5<br>
+                    <p style="margin: 5px 0;">{{ review.text }}</p>
+                </div>
+            {% endfor %}
+        {% else %}
+            <p>No reviews yet. Be the first to review this dish!</p>
+        {% endif %}
+    </div>
+
+    <hr style="margin: 40px 0;">
+
+    <!-- Related Items -->
+    <div>
+        <h4 style="color: #2e7d32;">You Might Also Like</h4>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-top: 20px;">
+            {% for item in related_foods %}
+                <div class="related-item" style="background-color: #fff; border-radius: 12px; 
+                                                box-shadow: 0 2px 10px rgba(0,0,0,0.1); overflow: hidden; text-align: center;">
+                    <a href="{% url 'food_detail' item.id %}" style="text-decoration: none; color: inherit;">
+                        <img src="{{ item.image.url }}" alt="{{ item.name }}" 
+                             style="width: 100%; height: 150px; object-fit: cover;">
+                        <div style="padding: 10px;">
+                            <h5 style="margin: 5px 0; color: #2e7d32;">{{ item.name }}</h5>
+                            <p style="color: #333;">₹{{ item.price|floatformat:2 }}</p>
+                        </div>
+                    </a>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- JavaScript for Quantity + Add to Cart -->
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const btn = document.getElementById("addToCartBtn");
+    const msg = document.getElementById("addToCartMsg");
+    const qtyInput = document.getElementById("quantityInput");
+    const incBtn = document.getElementById("increaseQty");
+    const decBtn = document.getElementById("decreaseQty");
+
+    // Quantity controls
+    incBtn.addEventListener("click", () => qtyInput.value = parseInt(qtyInput.value) + 1);
+    decBtn.addEventListener("click", () => {
+        if (parseInt(qtyInput.value) > 1) qtyInput.value = parseInt(qtyInput.value) - 1;
+    });
+
+    // Get CSRF token
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let cookie of cookies) {
+                cookie = cookie.trim();
+                if (cookie.startsWith(name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    // Add to Cart click
+    btn.addEventListener("click", () => {
+        {% if user.is_authenticated %}
+            const quantity = parseInt(qtyInput.value);
+            btn.disabled = true;
+            btn.innerHTML = "Adding...";
+
+            fetch("{% url 'add_to_cart' %}", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": getCookie("csrftoken")
+                },
+                body: JSON.stringify({ food_id: btn.dataset.foodId, quantity: quantity })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    msg.textContent = "✅ " + data.message;
+                    msg.style.color = "#2e7d32";
+                    const cartCount = document.querySelector(".cart-count");
+                    if (cartCount) cartCount.textContent = data.cart_count;
+                } else {
+                    msg.textContent = "⚠️ " + data.message;
+                    msg.style.color = "red";
+                }
+            })
+            .catch(() => {
+                msg.textContent = "Error adding to cart.";
+                msg.style.color = "red";
+            })
+            .finally(() => {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-shopping-cart"></i> Add to Cart';
+            });
+        {% else %}
+            window.location.href = "{% url 'login' %}";
+        {% endif %}
+    });
+});
+</script>
+
+{% endblock %}

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}DigiDine{% endblock %}</title>
+
+  <!-- Common CSS -->
+  <link rel="stylesheet" href="{% static 'css/style1.css' %}">
+  <link rel="stylesheet" href="{% static 'css/components.css' %}">
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+  <!-- ✅ Navbar -->
+  <nav class="navbar">
+    <div class="container">
+      <a href="{% url 'index' %}" class="logo">
+        <img src="{% static 'img/logo2.png' %}" alt="DigiDine Logo">
+        <span>DigiDine</span>
+      </a>
+
+      <div class="nav-links">
+        <ul>
+          <li><a href="{% url 'index' %}">Home</a></li>
+          <li><a href="{% url 'menu' %}">Menu</a></li>
+
+          {% if user.is_authenticated %}
+            <li><a href="{% url 'order_tracking' %}">My Orders</a></li>
+            <li style="color:#2e7d32;font-weight:600;">Hi, {{ user.username }}</li>
+            <li><a href="{% url 'logout' %}" class="btn-login">Logout</a></li>
+          {% else %}
+            <li><a href="{% url 'login' %}" class="btn-login">Login</a></li>
+          {% endif %}
+
+          <li>
+            <a href="{% url 'cart_view' %}" class="cart-icon">
+              <i class="fas fa-shopping-cart"></i>
+              <span class="cart-count">{{ cart_count }}</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ✅ Main content -->
+  <main>
+    {% block content %}
+    {% endblock %}
+  </main>
+
+  <!-- ✅ Footer -->
+  <footer style="margin-top:50px;text-align:center;padding:20px;color:#777;">
+    <p>© 2025 DigiDine | All rights reserved 🍽️</p>
+  </footer>
+
+</body>
+</html>

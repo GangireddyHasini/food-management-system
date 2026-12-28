@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Your Order | DigiDine</title>
+
+    <!-- FontAwesome & Google Fonts -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
+
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="{% static 'css/style1.css' %}">
+    <link rel="stylesheet" href="{% static 'css/components.css' %}">
+    <link rel="stylesheet" href="{% static 'css/responsive.css' %}">
+
+    <!-- jQuery -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body>
+
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="container">
+            <a href="{% url 'index' %}" class="logo">
+                <img src="{% static 'img/logo2.png' %}" alt="DigiDine Logo">
+                <span>DigiDine</span>
+            </a>
+
+            <div class="nav-links">
+                <ul>
+                    <li><a href="{% url 'index' %}">Home</a></li>
+                    <li><a href="{% url 'menu' %}">Menu</a></li>
+
+                    {% if user.is_authenticated %}
+                        <li><a href="{% url 'order_tracking' %}">My Orders</a></li>
+                        <li style="color: #2e7d32; font-weight: 600;">Welcome, {{ user.username }}</li>
+                        <li><a href="{% url 'logout' %}" class="btn-login">Logout</a></li>
+                    {% else %}
+                        <li><a href="{% url 'login' %}" class="btn-login">Login</a></li>
+                    {% endif %}
+
+                    <li>
+                        <a href="{% url 'cart_view' %}" class="cart-icon">
+                            <i class="fas fa-shopping-cart"></i>
+                            <span class="cart-count">{{ cart_count }}</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Cart Section -->
+    <section class="cart-section section-padding">
+        <div class="container">
+            <h1>Your Food Order</h1>
+
+            <div class="cart-container">
+                <div class="cart-items" id="cartItems">
+                    {% if cart_items %}
+                    <ul>
+                        {% for item in cart_items %}
+                        <li class="cart-item" id="cart-item-{{ item.id }}" style="display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 15px 0; border-bottom: 1px solid #eee;">
+
+                            <!-- Food Image -->
+                            <div class="cart-item-image" style="flex-shrink: 0;">
+                                <img src="{{ item.food.image.url }}" alt="{{ item.food.name }}" style="width: 100px; height: 100px; object-fit: cover; border-radius: 12px;">
+                            </div>
+
+                            <!-- Food Details -->
+                            <div class="cart-item-details" style="flex: 1;">
+                                <a href="{% url 'food_detail' item.food.id %}" class="product-link" style="font-weight: 600; font-size: 18px; color: #2e7d32; text-decoration: none;">
+                                    {{ item.food.name }}
+                                </a>
+                                <div class="item-price" style="margin-top: 5px; font-size: 16px; color: #444;">
+                                    ₹{{ item.food.price|floatformat:2 }}
+                                </div>
+                            </div>
+
+                            <!-- Quantity Controls -->
+                            <div class="quantity-control" style="display: flex; align-items: center; gap: 5px;">
+                                <button class="decrease-btn" data-item-id="{{ item.id }}">-</button>
+                                <input type="number" class="quantity-input" data-item-id="{{ item.id }}" value="{{ item.quantity }}" min="1" style="width: 50px; text-align: center;">
+                                <button class="increase-btn" data-item-id="{{ item.id }}">+</button>
+                            </div>
+
+                            <!-- Remove Button -->
+                            <button class="remove-item" data-item-id="{{ item.id }}" style="background-color: #d32f2f; color: white; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer;">
+                                Remove
+                            </button>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                        <div class="empty-cart">
+                            <i class="fas fa-utensils"></i>
+                            <p>Your food order is empty</p>
+                            <a href="{% url 'menu' %}" class="btn-primary">Go to Menu</a>
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- Summary -->
+                <div class="cart-summary">
+                    <h3>Order Summary</h3>
+                    <div class="summary-details">
+                        <div class="summary-row">
+                            <span>Subtotal</span>
+                            <span id="subtotal">₹{{ subtotal|floatformat:2 }}</span>
+                        </div>
+                        <div class="summary-row">
+                            <span>Service Charge</span>
+                            <span id="service-charge">₹{{ delivery_fee|floatformat:2 }}</span>
+                        </div>
+                        <div class="summary-row total">
+                            <span>Total</span>
+                            <span id="total">₹{{ total|floatformat:2 }}</span>
+                        </div>
+                    </div>
+                    <button id="checkoutBtn" class="btn-primary" {% if not cart_items %}disabled{% endif %} onclick="window.location.href='{% url 'checkout' %}'">Proceed to Checkout</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ✅ Smart Cart JS -->
+    <script>
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let cookie of cookies) {
+                cookie = cookie.trim();
+                if (cookie.startsWith(name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    const csrftoken = getCookie('csrftoken');
+
+    // ✅ Update Cart Function
+    function updateCart(itemId, quantity) {
+        fetch("/update-cart/", {
+            method: "POST",
+            credentials: "include",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded",
+                "X-CSRFToken": csrftoken
+            },
+            body: new URLSearchParams({ item_id: itemId, quantity: quantity })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.subtotal) {
+                $("#subtotal").text(`₹${data.subtotal.toFixed(2)}`);
+                $("#total").text(`₹${data.total.toFixed(2)}`);
+            }
+        })
+        .catch(err => console.error("Update error:", err));
+    }
+
+    // ✅ Quantity Control Buttons
+    $(".increase-btn, .decrease-btn").click(function() {
+        const itemId = $(this).data("item-id");
+        const input = $(`.quantity-input[data-item-id='${itemId}']`);
+        let quantity = parseInt(input.val());
+
+        if ($(this).hasClass("increase-btn")) {
+            quantity++;
+        } else if (quantity > 1) {
+            quantity--;
+        }
+
+        input.val(quantity);
+        updateCart(itemId, quantity);
+    });
+
+    // ✅ Manual Quantity Input
+    $(".quantity-input").on("change", function() {
+        const itemId = $(this).data("item-id");
+        let quantity = parseInt($(this).val());
+        if (quantity < 1) quantity = 1;
+        updateCart(itemId, quantity);
+    });
+
+    // ✅ Remove Item
+    $(".remove-item").click(function() {
+        const itemId = $(this).data("item-id");
+        fetch("/remove-cart/", {
+            method: "POST",
+            credentials: "include",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded",
+                "X-CSRFToken": csrftoken
+            },
+            body: new URLSearchParams({ item_id: itemId })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                $(`#cart-item-${itemId}`).fadeOut(300, function() {
+                    $(this).remove();
+                    if ($(".cart-item").length === 0) {
+                        location.reload();
+                    } else {
+                        fetch("/get-cart-count/")
+                            .then(r => r.json())
+                            .then(d => $(".cart-count").text(d.count));
+                    }
+                });
+            }
+        })
+        .catch(err => console.error("Remove error:", err));
+    });
+    </script>
+
+</body>
+</html>
